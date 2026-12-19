@@ -14,15 +14,25 @@ on:
 
 
   merge_group:
-# Cancel in-progress reruns for the same trigger only. push and pull_request must
-# not share a group: cancel-in-progress would leave CANCELLED required checks on
-# the PR commit and block merge even when pull_request CI passed. pull_request
-# actions are also split (opened/synchronize vs edited) so review-bot description
-# patches do not cancel an in-flight test run for the same commit.
+# Cancel in-progress reruns for the same trigger only. pull_request actions are
+# split (opened/synchronize vs edited) so review-bot description patches do not
+# cancel an in-flight test run for the same commit.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.action || github.event_name }}
   cancel-in-progress: true
 jobs:
+  signed-commits:
+    name: Signed commits
+    permissions:
+      contents: read
+      pull-requests: read
+    # Pinned image (never -latest) recognized natively by actionlint 1.7.12 without
+    # requiring a consumer .github/actionlint.yaml allowlist entry (#928).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: the-hcma/repository-helpers/actions/check-signed-commits@612748d0daee7517097fdbb5bee7b4a00643f49f
+
   guard:
     permissions:
       contents: read
@@ -84,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Lint shell scripts
-        run: find scripts/ -type f ! -name "*.*" | xargs shellcheck
+        run: find scripts/ -type f ! -name "*.*" -print0 | xargs -0 shellcheck
 
   ci:
     needs: [guard, changed-files]
